@@ -42,13 +42,39 @@ class QATUtil:
 
     @staticmethod
     def crypto_device_init(node, device):
-        """Init Crypto QAT device virtual functions on DUT.
+        """Init Crypto HW device (Intel QAT or Montage M88STAR5 TSSE) VFs on DUT.
 
         :param node: DUT node.
         :device: Crypto device entry from topology file.
         :type node: dict
         :type device: dict
         """
+        if device.get("driver") == "tsse":
+            # Montage M88STAR5 PCIe crypto card: VFs are bound to vfio-pci
+            # without Intel adf_ctl management.
+            DUTSetup.verify_kernel_module(node, "vfio-pci", force_load=True)
+            numvfs = int(device.get("numvfs", 0))
+            if numvfs > 0:
+                pf_pci = device["pci_address"]
+                cmd = (
+                    f"bash -c 'for i in $(seq 0 {numvfs - 1}); do "
+                    f"vf=$(readlink -f /sys/bus/pci/devices/{pf_pci}/virtfn$i); "
+                    f"bdf=$(basename \"$vf\"); "
+                    f"cur=$(basename $(readlink -f \"$vf/driver\" 2>/dev/null) 2>/dev/null || true); "
+                    f"if [ \"$cur\" != \"vfio-pci\" ]; then "
+                    f"  [ -n \"$cur\" ] && echo \"$bdf\" > \"$vf/driver/unbind\" || true; "
+                    f"  echo vfio-pci > \"$vf/driver_override\"; "
+                    f"  echo \"$bdf\" > /sys/bus/pci/drivers/vfio-pci/bind; "
+                    f"fi; done'"
+                )
+                exec_cmd_no_error(
+                    node,
+                    cmd,
+                    sudo=True,
+                    message="Failed to verify/bind M88STAR5 TSSE VFs to vfio-pci!",
+                )
+            return
+
         DUTSetup.verify_kernel_module(node, device["module"], force_load=True)
 
         exec_cmd_no_error(

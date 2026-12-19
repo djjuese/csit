@@ -159,6 +159,13 @@ class Constants:
     # Set to override, keep empty for autodetection based on architecture.
     VCL_LDPRELOAD_LIBRARY = ""
 
+    # Skip Debian apt/dpkg VPP installation when VPP is pre-installed on DUTs.
+    SKIP_VPP_INSTALL = get_pessimistic_bool_from_env("SKIP_VPP_INSTALL")
+
+    # Use socat-over-SSH-exec instead of ssh -L streamlocal forwarding for PAPI
+    # (works on hardened SSH/SELinux hosts with AllowTcpForwarding no).
+    PAPI_SOCAT_TUNNEL = get_pessimistic_bool_from_env("PAPI_SOCAT_TUNNEL")
+
     # VPP service unit name
     VPP_UNIT = "vpp"
 
@@ -619,6 +626,7 @@ class Constants:
         "Intel-E823C": "HW_C4xxx",
         "Intel-X710": "HW_DH895xcc",
         "Intel-XL710": "HW_DH895xcc",
+        "Mellanox-CX556A": "HW_TSSE",
         "Cavium-A063-100G":"HW_A0FD",
     }
 

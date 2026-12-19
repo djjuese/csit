@@ -461,47 +461,65 @@ class PapiSocketExecutor:
         # in which case the ssh command will exit only when
         # the ssh connection is closed again (via control socket).
         # The log level is to suppress "Warning: Permanently added" messages.
-        ssh_cmd = [
-            "ssh",
-            "-S",
-            ssh_socket,
-            "-M",
-            "-L",
-            f"{api_socket}:{self._remote_vpp_socket}",
-            "-p",
-            str(node["port"]),
-            "-o",
-            "LogLevel=ERROR",
-            "-o",
-            "UserKnownHostsFile=/dev/null",
-            "-o",
-            "StrictHostKeyChecking=no",
-            "-o",
-            "ExitOnForwardFailure=yes",
-            f"{node['username']}@{node['host']}",
-            "sleep",
-            "30",
-        ]
-        priv_key = node.get("priv_key")
-        if priv_key:
-            # This is tricky. We need a file to pass the value to ssh command.
-            # And we need ssh command, because paramiko does not support sockets
-            # (neither ssh_socket, nor _remote_vpp_socket).
-            key_file = tempfile.NamedTemporaryFile()
-            key_file.write(priv_key)
-            # Make sure the content is written, but do not close yet.
-            key_file.flush()
-            ssh_cmd[1:1] = ["-i", key_file.name]
-        password = node.get("password")
-        if password:
-            # Prepend sshpass command to set password.
-            ssh_cmd[:0] = ["sshpass", "-p", password]
+        vpp_instance.csit_tunnel_proc = None
+        if Constants.PAPI_SOCAT_TUNNEL:
+            remote_cmd = (
+                f"ssh -p {node['port']} -o LogLevel=ERROR "
+                f"-o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no "
+                f"{node['username']}@{node['host']} "
+                f"socat STDIO UNIX-CONNECT\\:{self._remote_vpp_socket}"
+            )
+            socat_cmd = [
+                "socat",
+                f"UNIX-LISTEN:{api_socket},fork",
+                f"SYSTEM:{remote_cmd}",
+            ]
+            vpp_instance.csit_tunnel_proc = subprocess.Popen(
+                socat_cmd, stderr=subprocess.DEVNULL
+            )
+            priv_key = None
+        else:
+            ssh_cmd = [
+                "ssh",
+                "-S",
+                ssh_socket,
+                "-M",
+                "-L",
+                f"{api_socket}:{self._remote_vpp_socket}",
+                "-p",
+                str(node["port"]),
+                "-o",
+                "LogLevel=ERROR",
+                "-o",
+                "UserKnownHostsFile=/dev/null",
+                "-o",
+                "StrictHostKeyChecking=no",
+                "-o",
+                "ExitOnForwardFailure=yes",
+                f"{node['username']}@{node['host']}",
+                "sleep",
+                "30",
+            ]
+            priv_key = node.get("priv_key")
+            if priv_key:
+                # This is tricky. We need a file to pass the value to ssh command.
+                # And we need ssh command, because paramiko does not support sockets
+                # (neither ssh_socket, nor _remote_vpp_socket).
+                key_file = tempfile.NamedTemporaryFile()
+                key_file.write(priv_key)
+                # Make sure the content is written, but do not close yet.
+                key_file.flush()
+                ssh_cmd[1:1] = ["-i", key_file.name]
+            password = node.get("password")
+            if password:
+                # Prepend sshpass command to set password.
+                ssh_cmd[:0] = ["sshpass", "-p", password]
+            # subprocess.Popen seems to be the best way to run commands
+            # on background. Other ways (shell=True with "&" and ssh with -f)
+            # seem to be too dependent on shell behavior.
+            # In particular, -f does NOT return values for run().
+            subprocess.Popen(ssh_cmd)
         time_stop = time.monotonic() + 10.0
-        # subprocess.Popen seems to be the best way to run commands
-        # on background. Other ways (shell=True with "&" and ssh with -f)
-        # seem to be too dependent on shell behavior.
-        # In particular, -f does NOT return values for run().
-        subprocess.Popen(ssh_cmd)
         # Check socket presence on local side.
         while time.monotonic() < time_stop:
             # It can take a moment for ssh to create the socket file.
@@ -546,17 +564,26 @@ class PapiSocketExecutor:
             return
         logger.debug(f"Disconnecting by key: {key}")
         client_instance.disconnect()
-        run(
-            [
-                "ssh",
-                "-S",
-                client_instance.csit_control_socket,
-                "-O",
-                "exit",
-                "0.0.0.0",
-            ],
-            check=False,
-        )
+        tunnel_proc = getattr(client_instance, "csit_tunnel_proc", None)
+        if tunnel_proc is not None:
+            tunnel_proc.terminate()
+            try:
+                tunnel_proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                tunnel_proc.kill()
+            client_instance.csit_tunnel_proc = None
+        else:
+            run(
+                [
+                    "ssh",
+                    "-S",
+                    client_instance.csit_control_socket,
+                    "-O",
+                    "exit",
+                    "0.0.0.0",
+                ],
+                check=False,
+            )
         # Temp dir has autoclean, but deleting explicitly
         # as an error can happen.
         try:

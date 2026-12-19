@@ -129,6 +129,12 @@ class VPPUtil:
         :type vpp_pkg_dir: str
         """
         VPPUtil.stop_vpp_service_on_all_duts(nodes)
+        if Constants.SKIP_VPP_INSTALL:
+            for node in nodes.values():
+                if node["type"] == NodeType.DUT:
+                    exec_cmd(node, "mkdir -p /var/log/vpp/ /etc/vpp/ /run/vpp/", sudo=True)
+                    VPPUtil.verify_vpp_installed(node)
+            return
         for node in nodes.values():
             message = f"Failed to install VPP on host {node['host']}!"
             if node["type"] == NodeType.DUT:

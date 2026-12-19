@@ -1,0 +1,103 @@
+---
+metadata:
+  version: 0.1
+  schema:
+    - resources/topology_schemas/3_node_topology.sch.yaml
+    - resources/topology_schemas/topology.sch.yaml
+
+nodes:
+  TG:
+    type: TG
+    subtype: TREX
+    model: Montage-Jintide
+    host: 10.8.98.39
+    arch: x86_64
+    port: 22
+    username: root
+    interfaces:
+      port1:
+        mac_address: "10:70:fd:a4:30:96"
+        pci_address: "0000:15:00.0"
+        ip4_address: 192.168.10.254
+        driver: mlx5_core
+        link: link1
+        model: Mellanox-CX556A
+        numa_node: 0
+      port2:
+        mac_address: "10:70:fd:a4:30:97"
+        pci_address: "0000:15:00.1"
+        ip4_address: 192.168.20.254
+        driver: mlx5_core
+        link: link3
+        model: Mellanox-CX556A
+        numa_node: 0
+  DUT1:
+    type: DUT
+    model: Montage-Jintide
+    host: 10.8.110.97
+    arch: x86_64
+    port: 22
+    username: root
+    uio_driver: vfio-pci
+    cryptodev:
+      device1:
+        pci_address: "0000:0b:00.0"
+        driver: tsse
+        model: HW_TSSE
+        module: vfio-pci
+        numvfs: 16
+        qps_per_vf: 4
+    interfaces:
+      port1:
+        # LAN facing TG port1 (m39 15:00.0)
+        mac_address: "10:70:fd:a4:42:97"
+        pci_address: "0000:5c:00.1"
+        ip4_address: 192.168.10.11
+        driver: mlx5_core
+        link: link1
+        model: Mellanox-CX556A
+        numa_node: 0
+      port2:
+        # WAN facing DUT2 port1 (m68 3e:00.0)
+        mac_address: "10:70:fd:a4:42:96"
+        pci_address: "0000:5c:00.0"
+        ip4_address: 100.0.0.1
+        driver: mlx5_core
+        link: link2
+        model: Mellanox-CX556A
+        numa_node: 0
+  DUT2:
+    type: DUT
+    model: Intel-Graniterapids
+    host: 10.8.109.68
+    arch: x86_64
+    port: 22
+    username: root
+    uio_driver: vfio-pci
+    cryptodev:
+      device1:
+        pci_address: "0000:64:00.0"
+        driver: tsse
+        model: HW_TSSE
+        module: vfio-pci
+        numvfs: 16
+        qps_per_vf: 4
+    interfaces:
+      port1:
+        # WAN facing DUT1 port2 (m97 5c:00.0)
+        mac_address: "b8:ce:f6:74:5c:d2"
+        pci_address: "0000:3e:00.0"
+        ip4_address: 200.0.0.102
+        driver: mlx5_core
+        link: link2
+        model: Mellanox-CX556A
+        numa_node: 0
+      port2:
+        # LAN facing TG port2 (m39 15:00.1)
+        mac_address: "b8:ce:f6:74:5c:d3"
+        pci_address: "0000:3e:00.1"
+        ip4_address: 192.168.20.11
+        driver: mlx5_core
+        link: link3
+        model: Mellanox-CX556A
+        numa_node: 0

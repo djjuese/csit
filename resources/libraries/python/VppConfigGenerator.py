@@ -291,6 +291,18 @@ class VppConfigGenerator:
         """
         cryptodevs = Topology.get_cryptodev(self._node)
         for device in cryptodevs.values():
+            if device.get("driver") == "tsse":
+                # Montage M88STAR5: each VF provides 4 hardware QPs; VFs use
+                # standard PCIe ARI numbering (dev = (i+1)//8, fn = (i+1)%8).
+                qps_per_vf = int(device.get("qps_per_vf", 4))
+                vf_needed = max(1, (int(count) + qps_per_vf - 1) // qps_per_vf)
+                vf_needed = min(vf_needed, int(device.get("numvfs", 16)))
+                for i in range(vf_needed):
+                    computed = f"{(i + 1) // 8:02x}.{(i + 1) % 8}"
+                    addr = re.sub(r"[0-9a-fA-F]{2}\.[0-7]$", computed, device["pci_address"])
+                    path = ["dpdk", f"dev {addr}"]
+                    self.add_config_item(self._nodeconfig, "", path)
+                continue
             for i in range(int(count/len(cryptodevs))):
                 numvfs = device["numvfs"]
                 computed = f"{(i+1)//numvfs}.{(i+1)%numvfs}"
