@@ -115,6 +115,8 @@ class CryptoAlg(Enum):
     AES_NULL_GMAC_128 = ("aes-null-gmac-128", 13, "AES-NULL-GMAC", 16)
     AES_NULL_GMAC_192 = ("aes-null-gmac-192", 14, "AES-NULL-GMAC", 24)
     AES_NULL_GMAC_256 = ("aes-null-gmac-256", 15, "AES-NULL-GMAC", 32)
+    SM4_CBC_128 = ("sm4-cbc-128", 16, "SM4-CBC", 16)
+    SM4_GCM_128 = ("sm4-gcm-128", 17, "SM4-GCM", 16)
 
     def __init__(
         self, alg_name: str, alg_int_repr: int, scapy_name: str, key_len: int
@@ -156,6 +158,8 @@ class IntegAlg(Enum):
     SHA_256_128 = ("sha-256-128", 4, "SHA2-256-128", 32)
     SHA_384_192 = ("sha-384-192", 5, "SHA2-384-192", 48)
     SHA_512_256 = ("sha-512-256", 6, "SHA2-512-256", 64)
+    SM3_96 = ("sm3-96", 7, "HMAC-SM3-96", 32)
+    SM3_128 = ("sm3-128", 8, "HMAC-SM3-128", 32)
 
     def __init__(
         self, alg_name: str, alg_int_repr: int, scapy_name: str, key_len: int
